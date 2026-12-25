@@ -7,117 +7,272 @@
 <title>ASTRA AI — Eye Tracking</title>
 <style>
 :root{color-scheme:dark;--bg:#080b12;--panel:#121927;--line:#26364d;--cyan:#58e1ff;--gold:#ffd76a;--muted:#9eabc0}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f7fb;font:15px system-ui, sans-serif;padding:16px}
-header{max-width:760px;margin:0 auto 14px}h1{font-size:26px;margin:0 0 4px;letter-spacing:.08em}header p{color:var(--muted);margin:0}
-main{max-width:760px;margin:auto}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0}
-.controls{display:flex;gap:8px;flex-wrap:wrap}button,select{background:#1d2a3d;color:white;border:1px solid #3b506c;border-radius:12px;padding:11px 13px;font-size:14px}
-button.primary{background:#087f9c;border-color:#36c9e8}button:disabled{opacity:.5}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#14243a 0,#080b12 58%);color:#f4f7fb;font:15px system-ui,sans-serif;padding:16px}
+header,main{max-width:760px;margin:auto}
+header{margin-bottom:14px}
+h1{font-size:27px;margin:0 0 4px;letter-spacing:.1em}
+header p{color:var(--muted);margin:0}
+.panel{background:rgba(18,25,39,.96);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0;box-shadow:0 10px 28px #0003}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+button{background:#1d2a3d;color:white;border:1px solid #3b506c;border-radius:12px;padding:11px 13px;font-size:14px;font-weight:600}
+button.primary{background:#087f9c;border-color:#36c9e8}
+button:disabled{opacity:.45}
+.status{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px;margin-top:10px}
+.dot{width:9px;height:9px;border-radius:50%;background:#68758a;flex:none}
+.dot.on{background:#4be39b;box-shadow:0 0 12px #4be39b}
 .stage{position:relative;width:100%;aspect-ratio:4/3;background:#020409;border-radius:14px;overflow:hidden}
 video,canvas{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;transform:scaleX(-1)}
-#overlay{pointer-events:none}.status{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px;margin-top:10px}
-.dot{width:9px;height:9px;border-radius:50%;background:#68758a}.dot.on{background:#4be39b;box-shadow:0 0 12px #4be39b}
-.readings{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.read{background:#0c1320;border:1px solid var(--line);border-radius:12px;padding:12px}.read small{display:block;color:var(--muted)}.read strong{font-size:20px}
-.gaze{height:110px;display:grid;place-items:center;background:#0c1320;border:1px solid var(--line);border-radius:12px;margin-top:10px;position:relative;overflow:hidden}
-.cross{position:absolute;width:34px;height:34px;border:2px solid var(--gold);border-radius:50%;box-shadow:0 0 18px #ffd76a66;transition:all .12s}
-.note{font-size:12px;line-height:1.5;color:var(--muted)}.warn{color:#ffd88b}
+#overlay{pointer-events:none}
+.readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.read{background:#0c1320;border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.read small{display:block;color:var(--muted);font-size:12px}
+.read strong{font-size:20px;overflow-wrap:anywhere}
+.gaze{height:130px;background:#0c1320;border:1px solid var(--line);border-radius:12px;margin-top:10px;position:relative;overflow:hidden}
+.gaze:before{content:"";position:absolute;inset:50% 0 auto;border-top:1px dashed #31445d}
+.gaze:after{content:"";position:absolute;inset:0 50% 0 auto;border-left:1px dashed #31445d}
+.cross{position:absolute;z-index:1;width:34px;height:34px;border:2px solid var(--gold);border-radius:50%;box-shadow:0 0 18px #ffd76a66;transition:left .12s,top .12s;left:50%;top:50%;transform:translate(-50%,-50%)}
+.note{font-size:12px;line-height:1.55;color:var(--muted)}
+.warn{color:#ffd88b}
+.section-title{font-weight:700;margin-bottom:10px}
+footer{text-align:center;color:#718098;font-size:11px;padding:10px}
+@media(max-width:380px){body{padding:11px}.read strong{font-size:18px}button{flex:1}}
 </style>
 </head>
 <body>
-<header><h1>ASTRA AI</h1><p>Prototype pelacak arah pandangan mata • Android</p></header>
+<header>
+ <h1>ASTRA AI</h1>
+ <p>Eye Tracking • Prototipe pelacak arah pandangan untuk Android</p>
+</header>
 <main>
-<section class="panel">
- <div class="controls">
-  <button id="start" class="primary">Aktifkan kamera</button>
-  <button id="switch" disabled>Ganti kamera</button>
-  <button id="stop" disabled>Matikan</button>
- </div>
- <div class="status"><span id="lamp" class="dot"></span><span id="status">Kamera belum aktif</span></div>
-</section>
-<section class="panel">
- <div class="stage"><video id="video" playsinline muted></video><canvas id="overlay"></canvas></div>
- <div class="gaze"><span id="cross" class="cross"></span></div>
-</section>
-<section class="panel">
- <div class="readings">
-  <div class="read"><small>Wajah terdeteksi</small><strong id="face">—</strong></div>
-  <div class="read"><small>Perkiraan arah pandangan</small><strong id="direction">—</strong></div>
-  <div class="read"><small>Posisi horizontal</small><strong id="xval">—</strong></div>
-  <div class="read"><small>Posisi vertikal</small><strong id="yval">—</strong></div>
- </div>
- <p class="note" id="detail">Tekan “Aktifkan kamera”, izinkan akses kamera, lalu posisikan wajah di tengah.</p>
-</section>
-<section class="panel">
- <strong>Catatan penting</strong>
- <p class="note warn">Ini prototipe perkiraan arah mata, bukan alat untuk mengetahui pikiran atau memastikan seseorang sedang memperhatikan objek tertentu. Akurasi dipengaruhi cahaya, jarak, kacamata, dan posisi kamera. Gunakan hanya dengan persetujuan orang yang direkam. Pemrosesan landmark dilakukan di browser; kamera tidak diunggah oleh halaman ini.</p>
- <p class="note">Koneksi internet diperlukan saat pertama kali memuat pustaka dan model AI. Gunakan Chrome Android dan HTTPS (file lokal mungkin membatasi akses kamera).</p>
-</section>
+ <section class="panel">
+  <div class="section-title">Kontrol kamera</div>
+  <div class="controls">
+   <button id="start" class="primary">Aktifkan kamera</button>
+   <button id="switch" disabled>Ganti kamera</button>
+   <button id="stop" disabled>Matikan</button>
+  </div>
+  <div class="status"><span id="lamp" class="dot"></span><span id="status" role="status">Kamera belum aktif</span></div>
+ </section>
+
+ <section class="panel">
+  <div class="section-title">Pratinjau pelacakan</div>
+  <div class="stage"><video id="video" playsinline muted></video><canvas id="overlay"></canvas></div>
+  <div class="gaze" aria-label="Visualisasi perkiraan posisi pandangan"><span id="cross" class="cross"></span></div>
+  <p class="note">Titik biru menandai sudut mata dan titik emas menandai iris. Garis emas menunjukkan visualisasi perkiraan arah pandangan.</p>
+ </section>
+
+ <section class="panel">
+  <div class="section-title">Hasil analisis</div>
+  <div class="readings">
+   <div class="read"><small>Wajah terdeteksi</small><strong id="face">—</strong></div>
+   <div class="read"><small>Perkiraan arah pandangan</small><strong id="direction">—</strong></div>
+   <div class="read"><small>Posisi horizontal</small><strong id="xval">—</strong></div>
+   <div class="read"><small>Posisi vertikal</small><strong id="yval">—</strong></div>
+  </div>
+  <p class="note" id="detail">Tekan “Aktifkan kamera”, izinkan akses kamera, lalu posisikan wajah di tengah.</p>
+ </section>
+
+ <section class="panel">
+  <div class="section-title">Tentang ASTRA AI</div>
+  <p class="note warn">Ini prototipe perkiraan arah mata, bukan alat medis, alat diagnosis, alat untuk membaca pikiran, atau alat untuk memastikan seseorang memperhatikan objek tertentu. Hasil dapat berubah karena cahaya, jarak, kacamata, gerakan kepala, dan posisi kamera.</p>
+  <p class="note">Kamera hanya diproses di browser oleh halaman ini dan tidak dikirim ke server oleh kode aplikasi. Gunakan hanya dengan persetujuan orang yang direkam. Koneksi internet diperlukan untuk memuat pustaka dan model AI pertama kali. Buka melalui Chrome Android menggunakan HTTPS agar akses kamera tersedia.</p>
+  <p class="note">Modul laser belum disertakan: file yang diberikan sejauh ini berisi kode Eye Tracking yang sama/serupa. Halaman ini hanya menampilkan pelacakan visual dan tidak mengendalikan laser fisik.</p>
+ </section>
 </main>
+<footer>ASTRA AI • Prototype</footer>
+
 <script type="module">
 import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-const video=document.querySelector("#video"), canvas=document.querySelector("#overlay"),ctx=canvas.getContext("2d");
-const start=document.querySelector("#start"),stop=document.querySelector("#stop"),sw=document.querySelector("#switch");
-const statusEl=document.querySelector("#status"),lamp=document.querySelector("#lamp");
-let stream=null,landmarker=null,raf=0,facing="user",lastVideoTime=-1;
-const $=id=>document.getElementById(id);
-function status(s,on=false){statusEl.textContent=s;lamp.classList.toggle("on",on)}
-async function loadModel(){
- if(landmarker)return;
- status("Memuat AI…");
- const vision=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
- landmarker=await FaceLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",delegate:"GPU"},runningMode:"VIDEO",numFaces:1});
+
+const video = document.querySelector("#video");
+const canvas = document.querySelector("#overlay");
+const ctx = canvas.getContext("2d");
+const startBtn = document.querySelector("#start");
+const stopBtn = document.querySelector("#stop");
+const switchBtn = document.querySelector("#switch");
+const statusEl = document.querySelector("#status");
+const lamp = document.querySelector("#lamp");
+const $ = id => document.getElementById(id);
+
+let stream = null;
+let landmarker = null;
+let raf = 0;
+let facing = "user";
+let lastVideoTime = -1;
+let starting = false;
+
+function setStatus(message, active = false) {
+ statusEl.textContent = message;
+ lamp.classList.toggle("on", active);
 }
-async function openCamera(){
- if(stream)stream.getTracks().forEach(t=>t.stop());
- stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}}});
- video.srcObject=stream;await video.play();
- canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+
+function resetReadings() {
+ $("face").textContent = "—";
+ $("direction").textContent = "—";
+ $("xval").textContent = "—";
+ $("yval").textContent = "—";
+ $("detail").textContent = "Kamera belum menganalisis wajah.";
+ $("cross").style.left = "50%";
+ $("cross").style.top = "50%";
 }
-function ratio(p,a,b){const dx=b.x-a.x,dy=b.y-a.y;const len=Math.hypot(dx,dy)||1;return ((p.x-a.x)*dx+(p.y-a.y)*dy)/(len*len)}
-function loop(){
- if(video.readyState>=2 && video.currentTime!==lastVideoTime){
-  lastVideoTime=video.currentTime;
-  const result=landmarker.detectForVideo(video,performance.now());
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  if(result.faceLandmarks.length){
-   const lm=result.faceLandmarks[0];
-   // Iris centres and eye corners: approximate normalized iris position within each eye.
-   const l=ratio(lm[468],lm[33],lm[133]);
-   const r=ratio(lm[473],lm[362],lm[263]);
-   const h=Math.max(0,Math.min(1,(l+r)/2));
-   const eyeY=(lm[468].y+lm[473].y)/2;
-   const y=Math.max(0,Math.min(1,(eyeY-.25)/.5));
-   let dirX=h<.40?"KIRI":h>.60?"KANAN":"TENGAH";
-   // Vertical estimate is rough because camera/head pose affects it.
-   let dirY=y<.38?"ATAS":y>.62?"BAWAH":"";
-   $("face").textContent="Ya";
-   $("direction").textContent=dirY?(dirY+" / "+dirX):dirX;
-   $("xval").textContent=(h*100).toFixed(0)+"%";
-   $("yval").textContent=(y*100).toFixed(0)+"%";
-   $("detail").textContent="Arah dihitung dari posisi iris relatif terhadap sudut mata. Gerakan kepala dapat mengubah hasil.";
-   // Draw eye landmark dots (preview is mirrored).
-   for(const i of [33,133,362,263,468,473]){
-    const p=lm[i];ctx.beginPath();ctx.arc(p.x*canvas.width,p.y*canvas.height,7,0,Math.PI*2);ctx.fillStyle=[468,473].includes(i)?"#ffd76a":"#58e1ff";ctx.fill();
-   }
-   const cross=$("cross");cross.style.left=(h*100)+"%";cross.style.top=(y*100)+"%";
-   cross.style.transform="translate(-50%,-50%)";
-  }else{
-   $("face").textContent="Tidak";$("direction").textContent="—";$("xval").textContent="—";$("yval").textContent="—";
-   $("detail").textContent="Wajah belum terdeteksi. Hadapkan wajah ke kamera dan tambah pencahayaan.";
+
+async function loadModel() {
+ if (landmarker) return;
+ setStatus("Memuat model AI…");
+ const vision = await FilesetResolver.forVisionTasks(
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+ );
+ landmarker = await FaceLandmarker.createFromOptions(vision, {
+  baseOptions: {
+   modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+   delegate: "GPU"
+  },
+  runningMode: "VIDEO",
+  numFaces: 1
+ });
+}
+
+async function openCamera() {
+ if (!navigator.mediaDevices?.getUserMedia) {
+  throw new Error("Akses kamera tidak tersedia. Buka halaman melalui HTTPS di Chrome.");
+ }
+ if (stream) stream.getTracks().forEach(track => track.stop());
+ stream = await navigator.mediaDevices.getUserMedia({
+  audio: false,
+  video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } }
+ });
+ video.srcObject = stream;
+ await video.play();
+ canvas.width = video.videoWidth;
+ canvas.height = video.videoHeight;
+ lastVideoTime = -1;
+}
+
+function ratio(point, a, b) {
+ const dx = b.x - a.x, dy = b.y - a.y;
+ const lengthSquared = dx * dx + dy * dy || 1;
+ return ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared;
+}
+
+function drawPoint(point, color, radius = 7) {
+ ctx.beginPath();
+ ctx.arc(point.x * canvas.width, point.y * canvas.height, radius, 0, Math.PI * 2);
+ ctx.fillStyle = color;
+ ctx.fill();
+}
+
+function trackingLoop() {
+ if (!stream || !landmarker) return;
+ if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+  lastVideoTime = video.currentTime;
+  const result = landmarker.detectForVideo(video, performance.now());
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (result.faceLandmarks.length) {
+   const lm = result.faceLandmarks[0];
+   const leftX = ratio(lm[468], lm[33], lm[133]);
+   const rightX = ratio(lm[473], lm[362], lm[263]);
+   const horizontal = Math.max(0, Math.min(1, (leftX + rightX) / 2));
+   const leftY = ratio(lm[468], lm[159], lm[145]);
+   const rightY = ratio(lm[473], lm[386], lm[374]);
+   const vertical = Math.max(0, Math.min(1, (leftY + rightY) / 2));
+
+   const dirX = horizontal < .40 ? "KIRI" : horizontal > .60 ? "KANAN" : "TENGAH";
+   const dirY = vertical < .35 ? "ATAS" : vertical > .65 ? "BAWAH" : "";
+   $("face").textContent = "Ya";
+   $("direction").textContent = dirY ? `${dirY} / ${dirX}` : dirX;
+   $("xval").textContent = `${(horizontal * 100).toFixed(0)}%`;
+   $("yval").textContent = `${(vertical * 100).toFixed(0)}%`;
+   $("detail").textContent = "Arah diperkirakan dari posisi iris relatif terhadap sudut dan kelopak mata. Gerakan kepala dapat mengubah hasil.";
+
+   for (const index of [33, 133, 362, 263]) drawPoint(lm[index], "#58e1ff");
+   for (const index of [468, 473]) drawPoint(lm[index], "#ffd76a");
+
+   const eyeX = (lm[468].x + lm[473].x) / 2 * canvas.width;
+   const eyeY = (lm[468].y + lm[473].y) / 2 * canvas.height;
+   const targetX = horizontal * canvas.width;
+   const targetY = vertical * canvas.height;
+   ctx.save();
+   ctx.shadowColor = "#ffd76a";
+   ctx.shadowBlur = 16;
+   ctx.beginPath();
+   ctx.moveTo(eyeX, eyeY);
+   ctx.lineTo(targetX, targetY);
+   ctx.strokeStyle = "#ffd76a";
+   ctx.lineWidth = Math.max(3, canvas.width / 260);
+   ctx.stroke();
+   ctx.beginPath();
+   ctx.arc(targetX, targetY, Math.max(13, canvas.width / 45), 0, Math.PI * 2);
+   ctx.strokeStyle = "#ffe18a";
+   ctx.lineWidth = Math.max(2, canvas.width / 420);
+   ctx.stroke();
+   ctx.restore();
+
+   $("cross").style.left = `${horizontal * 100}%`;
+   $("cross").style.top = `${vertical * 100}%`;
+  } else {
+   $("face").textContent = "Tidak";
+   $("direction").textContent = "—";
+   $("xval").textContent = "—";
+   $("yval").textContent = "—";
+   $("detail").textContent = "Wajah belum terdeteksi. Hadapkan wajah ke kamera dan tambah pencahayaan.";
+   $("cross").style.left = "50%";
+   $("cross").style.top = "50%";
   }
  }
- raf=requestAnimationFrame(loop);
+ raf = requestAnimationFrame(trackingLoop);
 }
-start.onclick=async()=>{
- try{
-  start.disabled=true;await loadModel();await openCamera();
-  status("Kamera aktif — arah pandangan diperkirakan",true);sw.disabled=false;stop.disabled=false;loop();
- }catch(e){status("Tidak bisa membuka kamera: "+(e.message||e));start.disabled=false;}
-};
-sw.onclick=async()=>{try{facing=facing==="user"?"environment":"user";await openCamera();}catch(e){status("Kamera lain tidak tersedia: "+e.message,true)}};
-stop.onclick=()=>{
- cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;
- ctx.clearRect(0,0,canvas.width,canvas.height);status("Kamera dimatikan");start.disabled=false;sw.disabled=true;stop.disabled=true;
- $("face").textContent="—";$("direction").textContent="—";$("xval").textContent="—";$("yval").textContent="—";
-};
+
+startBtn.addEventListener("click", async () => {
+ if (starting) return;
+ starting = true;
+ startBtn.disabled = true;
+ try {
+  await loadModel();
+  await openCamera();
+  setStatus("Kamera aktif — arah pandangan diperkirakan", true);
+  switchBtn.disabled = false;
+  stopBtn.disabled = false;
+  trackingLoop();
+ } catch (error) {
+  setStatus(`Tidak bisa memulai: ${error.message || error}`);
+  startBtn.disabled = false;
+ } finally {
+  starting = false;
+ }
+});
+
+switchBtn.addEventListener("click", async () => {
+ switchBtn.disabled = true;
+ try {
+  facing = facing === "user" ? "environment" : "user";
+  await openCamera();
+  setStatus("Kamera aktif — arah pandangan diperkirakan", true);
+ } catch (error) {
+  setStatus(`Kamera lain tidak tersedia: ${error.message || error}`, !!stream);
+ } finally {
+  switchBtn.disabled = false;
+ }
+});
+
+stopBtn.addEventListener("click", () => {
+ cancelAnimationFrame(raf);
+ if (stream) stream.getTracks().forEach(track => track.stop());
+ stream = null;
+ video.srcObject = null;
+ ctx.clearRect(0, 0, canvas.width, canvas.height);
+ setStatus("Kamera dimatikan");
+ startBtn.disabled = false;
+ switchBtn.disabled = true;
+ stopBtn.disabled = true;
+ resetReadings();
+});
+
+window.addEventListener("pagehide", () => {
+ cancelAnimationFrame(raf);
+ if (stream) stream.getTracks().forEach(track => track.stop());
+});
 </script>
-</body></html>
+</body>
+</html>
